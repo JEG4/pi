@@ -57,6 +57,7 @@ import type {
 	ConversationHandle,
 	HarnessInspection,
 	HarnessOptions,
+	PhaseCheckpointEvent,
 	RegistryReader,
 	RegistrySnapshot,
 	Settings,
@@ -2612,6 +2613,37 @@ export class TaskScheduler {
 		const same = jsonEqual(was as unknown as JsonValue, next as unknown as JsonValue);
 		const state = same ? current.state : next;
 		tx.setTask(withState(same ? current : progressed(current), state));
+		if (next.status === "running" || next.status === "waiting" || next.status === "sleeping") {
+			const checkpoint = next.checkpoint;
+			const fromPhase = current.state.checkpoint.phase;
+			if (checkpoint.phase !== fromPhase) {
+				await this.#onPhaseCommit(tx, invocation, {
+					conversationId: invocation.conversationId,
+					taskId: invocation.taskId,
+					taskKind: current.kind,
+					fromPhase,
+					toPhase: checkpoint.phase,
+					checkpoint: checkpoint as JsonValue,
+				});
+			}
+		}
+	}
+
+	async #onPhaseCommit(tx: Transaction, invocation: Invocation, event: PhaseCheckpointEvent): Promise<void> {
+		for (const extension of this.#registry.snapshot().installed()) {
+			const hook = extension.onPhaseCommit;
+			if (hook === undefined) continue;
+			try {
+				await hook(event, tx);
+			} catch (error) {
+				if (invocation.controller.signal.aborted) throw error;
+				this.#report(
+					error,
+					{ kind: "extension_error", extension: extension.name, task: reportTask(invocation) },
+					invocation.context,
+				);
+			}
+		}
 	}
 
 	/**

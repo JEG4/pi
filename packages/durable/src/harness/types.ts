@@ -579,6 +579,19 @@ export type ToolNamespace = {
 	readonly pending?: boolean;
 };
 
+/** Committed task checkpoint at a phase boundary inside one open commit. */
+export type PhaseCheckpointEvent = {
+	readonly conversationId: ConversationId;
+	readonly taskId: TaskId;
+	readonly taskKind: string;
+	readonly fromPhase: string;
+	readonly toPhase: string;
+	readonly checkpoint: JsonValue;
+};
+
+/** Extension hook invoked when a task's checkpoint phase changes inside `#commitState`. */
+export type PhaseSaveHook = (event: PhaseCheckpointEvent, tx: Tx) => void | Promise<void>;
+
 export interface Extension<Tool extends ToolRegistration = ToolRegistration> {
 	readonly name: string;
 	/**
@@ -595,6 +608,8 @@ export interface Extension<Tool extends ToolRegistration = ToolRegistration> {
 	readonly wraps?: readonly Wrap<Tool>[];
 	/** Resolved by name for every task, whichever conversations select this extension. */
 	readonly tasks?: readonly AnyTask[];
+	/** Called when a running task commits a new checkpoint phase, before the commit closes. */
+	readonly onPhaseCommit?: PhaseSaveHook;
 }
 
 /** Immutable view of one published registry state. */

@@ -112,6 +112,8 @@ export type {
 	NestedCallOptions,
 	NestedToolCall,
 	NestedToolExecutionResult,
+	PhaseCheckpointEvent,
+	PhaseSaveHook,
 	ProgressPolicy,
 	PromptInput,
 	PromptSection,
