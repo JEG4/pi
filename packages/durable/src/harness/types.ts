@@ -589,7 +589,11 @@ export type PhaseCheckpointEvent = {
 	readonly checkpoint: JsonValue;
 };
 
-/** Extension hook invoked when a task's checkpoint phase changes inside `#commitState`. */
+/**
+ * Extension hook invoked when a task's checkpoint phase changes inside `#commitState`, in the write-only phase of that
+ * commit after `tx.setTask(...)`. Hooks may stage writes through `tx` (for example `tx.doc(...)`); table reads such as
+ * `tx.task(...)` throw `ReadAfterWrite`.
+ */
 export type PhaseSaveHook = (event: PhaseCheckpointEvent, tx: Tx) => void | Promise<void>;
 
 export interface Extension<Tool extends ToolRegistration = ToolRegistration> {
@@ -608,7 +612,10 @@ export interface Extension<Tool extends ToolRegistration = ToolRegistration> {
 	readonly wraps?: readonly Wrap<Tool>[];
 	/** Resolved by name for every task, whichever conversations select this extension. */
 	readonly tasks?: readonly AnyTask[];
-	/** Called when a running task commits a new checkpoint phase, before the commit closes. */
+	/**
+	 * Called when a running task commits a new checkpoint phase, in the write-only phase of that commit after
+	 * `tx.setTask(...)`. May stage writes through `tx`; must not read tables through `tx` (`ReadAfterWrite`).
+	 */
 	readonly onPhaseCommit?: PhaseSaveHook;
 }
 
